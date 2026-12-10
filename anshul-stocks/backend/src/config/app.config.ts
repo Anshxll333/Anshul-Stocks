@@ -15,6 +15,5 @@ export default registerAs('app', (): AppConfig => ({
   databaseUrl:
     process.env.DATABASE_URL ||
     'postgresql://postgres:postgres@localhost:5432/anshul_stocks',
-  jwtSecret:
-    process.env.JWT_SECRET || 'supersecretjwtkeyforanshulstocksapplication2026',
+  jwtSecret: process.env.JWT_SECRET || '',
 }));

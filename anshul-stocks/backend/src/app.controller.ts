@@ -20,7 +20,7 @@ export class AppController {
     return {
       success: true,
       message:
-        'Welcome to Anshul Stocks AI Platform. Access health metrics at /health and diagnostics at /debug/runtime.',
+        'Welcome to Anshul Stocks AI Platform. Access health metrics at /health and diagnostics at /api/debug/runtime.',
     };
   }
 

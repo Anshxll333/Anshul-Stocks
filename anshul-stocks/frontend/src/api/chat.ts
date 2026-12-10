@@ -1,5 +1,5 @@
 import axios from 'axios';
-const getApiBase = () => {
+export const getApiBase = () => {
   const envUrl = import.meta.env.VITE_API_URL;
   if (!envUrl) return '/api';
   return envUrl.endsWith('/api') ? envUrl : `${envUrl.replace(/\/$/, '')}/api`;

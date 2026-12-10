@@ -10,20 +10,30 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
 
-  // Enable CORS for frontend requests
+  const configService = app.get(ConfigService);
+
+  // CORS must use an explicit allow-list: `origin: '*'` together with
+  // `credentials: true` is rejected by browsers, so the frontend's
+  // credentialed requests would fail. The list comes from CORS_ORIGINS
+  // (app config, default http://localhost:5173).
+  const corsOrigins = configService.get<string[]>('app.corsOrigins') || [
+    'http://localhost:5173',
+  ];
   app.enableCors({
-    origin: '*', // For Sprint 1 development; refine in production
+    origin: corsOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
   });
 
-  // Set global API route prefix (excluding root index and /health)
-  app.setGlobalPrefix('api', { exclude: ['health', ''] });
+  // Set global API route prefix (excluding root index and /health).
+  // 'api/health' is excluded too: AppController maps both 'health' and
+  // 'api/health', and without this the second one became /api/api/health
+  // while /api/health 404'd.
+  app.setGlobalPrefix('api', { exclude: ['health', '', 'api/health'] });
 
   // Global exception filter for consistent JSON error formatting
   app.useGlobalFilters(new GlobalExceptionFilter());
 
-  const configService = app.get(ConfigService);
   const port = configService.get<number>('PORT') || 3000;
 
   await app.listen(port);

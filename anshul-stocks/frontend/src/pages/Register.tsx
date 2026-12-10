@@ -1,21 +1,43 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, Mail, Lock, User, UserPlus } from 'lucide-react';
+import { apiClient, storeAuth } from '../api/client';
 
 export default function Register() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
+    setError(null);
+    try {
+      // Backend auth routes live at /api/register etc. (AuthController has
+      // no 'auth' prefix — /api/auth/register is a 404).
+      const res = await apiClient.post('/register', {
+        email,
+        password,
+        fullName: name,
+      });
+      const data = res.data;
+      if (!data?.access_token || !data?.user) {
+        throw new Error('Unexpected response from server');
+      }
+      storeAuth(data.access_token, data.user);
+      navigate('/');
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Registration failed. Check that the backend is running.',
+      );
+    } finally {
       setLoading(false);
-      navigate('/login');
-    }, 800);
+    }
   };
 
   return (
@@ -28,6 +50,12 @@ export default function Register() {
           <h2 className="text-2xl font-extrabold text-[var(--text-primary)]">Create AI Account</h2>
           <p className="text-[var(--text-secondary)] text-xs">Start your AI Investment Mentor journey</p>
         </div>
+
+        {error && (
+          <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleRegister} className="space-y-5">
           <div>

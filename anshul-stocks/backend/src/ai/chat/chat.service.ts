@@ -57,6 +57,43 @@ export class ChatService {
   }
 
   /**
+   * Friendly in-chat reply when the AI provider cannot answer (missing or
+   * invalid GROQ_API_KEY / OPENAI_API_KEY, provider outage, 401/429, ...).
+   * Previously the error bubbled up as a bare 500, the user's question was
+   * saved with no assistant reply, and the chat UI showed only a generic
+   * "Unable to process query" error. Now the failure is persisted as an
+   * assistant message with status 'failed', so the user sees exactly what
+   * is wrong and what fixes it — and no fake AI advice is ever invented.
+   */
+  private buildAiUnavailableMessage(err: any): string {
+    const detail = String(err?.message || 'AI provider error').slice(0, 200);
+    const missingKey =
+      /not initialized|missing API Key|No valid .* API_KEY/i.test(detail);
+    const hint = missingKey
+      ? 'The AI provider key is missing or invalid. The site owner needs to set a valid GROQ_API_KEY (or OPENAI_API_KEY) in the backend .env / Render dashboard and restart the backend.'
+      : 'The AI provider could not be reached right now. Please try again in a few minutes.';
+    return (
+      `⚠️ **The AI mentor couldn't reply right now.**\n\n${hint}\n\n` +
+      `Your question has been saved. (Technical detail: ${detail})\n\n` +
+      `Meanwhile, you can still browse live IPOs on the IPO Hub page.`
+    );
+  }
+
+  private buildAiUnavailableResult(err: any, startTime: number) {
+    const content = this.buildAiUnavailableMessage(err);
+    return {
+      content,
+      model: process.env.AI_MODEL || 'llama-3.3-70b-versatile',
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      executionTimeMs: Date.now() - startTime,
+      responseSizeBytes: Buffer.byteLength(content, 'utf8'),
+      status: 'failed' as const,
+    };
+  }
+
+  /**
    * Builds a graceful fallback routing decision when tool execution is too slow or errors.
    * The chat continues without ground-truth context rather than hanging the user.
    */
@@ -296,12 +333,22 @@ export class ChatService {
       requestId,
     );
 
-    // 5. Invoke AI Completion Engine via ProviderManager
+    // 5. Invoke AI Completion Engine via ProviderManager. A provider
+    // failure (missing/invalid key, outage) must not 500 the whole chat:
+    // persist a clear assistant message instead (see above).
     const aiProvider = this.providerManager.getAiProvider();
-    const aiResult = await aiProvider.generateCompletion(
-      contextMessagesPayload,
-      requestId,
-    );
+    let aiResult;
+    try {
+      aiResult = await aiProvider.generateCompletion(
+        contextMessagesPayload,
+        requestId,
+      );
+    } catch (err: any) {
+      this.logger.error(
+        `[ChatService] AI completion failed (${requestId}): ${err.message}`,
+      );
+      aiResult = this.buildAiUnavailableResult(err, startTime);
+    }
 
     // 6. Persist AI Assistant Message to DB (repair truncated decision JSON so
     //    reloaded conversations render a card instead of raw JSON)
@@ -509,19 +556,46 @@ export class ChatService {
     const aiProvider = this.providerManager.getAiProvider();
     const rawStream = aiProvider.generateStream(contextPayload, requestId);
     const db = this.db;
-    const modelName = process.env.AI_MODEL || 'mistral/mistral-small-latest';
+    const modelName = process.env.AI_MODEL || 'llama-3.3-70b-versatile';
     const logger = this.logger;
+    // Captured for the generator below (plain function* has no `this`).
+    const unavailableMessage = (err: any) =>
+      this.buildAiUnavailableMessage(err);
 
     async function* streamWithSave() {
       let fullText = '';
       let chunkCount = 0;
+      let streamFailed = false;
       try {
         for await (const chunk of rawStream) {
           fullText += chunk;
           chunkCount++;
           yield chunk;
         }
+      } catch (err: any) {
+        // Provider failure mid-stream (missing/invalid key, outage): do NOT
+        // throw — that only produces a bare SSE `error` event and leaves the
+        // user with a generic failure. Instead stream the same clear
+        // explanation the non-streaming path returns, and persist it below
+        // with status 'failed'.
+        logger.logStageTimeline(
+          requestId,
+          targetConvId,
+          'STREAMING',
+          'FAILED',
+          Date.now() - startTime,
+          `Stream error: ${err.message}`,
+          { error: err.message },
+        );
+        streamFailed = true;
+        if (!fullText.trim()) {
+          fullText = unavailableMessage(err);
+          yield fullText;
+          chunkCount++;
+        }
+      }
 
+      {
         // Avoid creating empty assistant messages
         if (fullText.trim().length > 0) {
           await db.insert(messages).values({
@@ -531,7 +605,7 @@ export class ChatService {
             // conversations render the card instead of raw JSON
             content: repairDecisionJsonBlock(fullText),
             model: modelName,
-            status: 'completed',
+            status: streamFailed ? 'failed' : 'completed',
             tokenCount: Math.ceil(fullText.length / 4),
             responseTime: Date.now() - startTime,
             metadata: JSON.stringify({
@@ -569,17 +643,6 @@ export class ChatService {
             'Skipped saving empty assistant message',
           );
         }
-      } catch (err: any) {
-        logger.logStageTimeline(
-          requestId,
-          targetConvId,
-          'STREAMING',
-          'FAILED',
-          Date.now() - startTime,
-          `Stream error: ${err.message}`,
-          { error: err.message },
-        );
-        throw err;
       }
     }
 

@@ -25,14 +25,19 @@ export class GroqProvider implements IAiProvider, OnModuleInit {
       this.configService.get<string>('GROQ_API_KEY') ||
       process.env.GROQ_API_KEY ||
       '';
+    // Default provider is Groq (see ProviderManager.getAiProvider), so the
+    // defaults here must be real Groq model IDs. The old Mistral ID
+    // (mistral/mistral-small-latest) is not a Groq model and fails with
+    // model_not_found. Override with AI_MODEL / VISION_MODEL for other
+    // providers.
     this.defaultModel =
       this.configService.get<string>('AI_MODEL') ||
       process.env.AI_MODEL ||
-      'mistral/mistral-small-latest';
+      'llama-3.3-70b-versatile';
     this.visionModel =
       this.configService.get<string>('VISION_MODEL') ||
       process.env.VISION_MODEL ||
-      'mistral/mistral-small-latest';
+      'meta-llama/llama-4-scout-17b-16e-instruct';
 
     if (this.apiKey && this.apiKey.length > 5) {
       this.client = new Groq({ apiKey: this.apiKey });
@@ -330,11 +335,10 @@ export class GroqProvider implements IAiProvider, OnModuleInit {
     }
 
     try {
-      await this.client.chat.completions.create({
-        model: this.defaultModel,
-        messages: [{ role: 'user', content: 'Hi' }],
-        max_tokens: 1,
-      });
+      // Cheap key-validity probe: list models. Previously this spent a real
+      // chat completion (tokens + latency) on every /health call — and Render
+      // polls /health constantly — burning Groq tokens for a liveness check.
+      await this.client.models.list();
       return {
         status: 'healthy',
         model: this.defaultModel,

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { History, Image as ImageIcon, MessageSquare, CheckCircle, ArrowRight, Filter, RefreshCw, AlertCircle } from 'lucide-react';
+import { getApiBase, getVisitorId } from '../api/chat';
 
 const RecentAnalysis: React.FC = () => {
   const navigate = useNavigate();
@@ -13,7 +14,14 @@ const RecentAnalysis: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/chat/history');
+      // Was a hardcoded relative fetch('/api/chat/history'): works only
+      // behind the Vite dev proxy and 404s on the production static site,
+      // where the API lives on a different origin (VITE_API_URL). It also
+      // omitted the x-visitor-id header, so history always fell back to the
+      // shared 'anonymous_fallback' visitor instead of this browser.
+      const res = await fetch(`${getApiBase()}/chat/history`, {
+        headers: { 'x-visitor-id': getVisitorId() },
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {

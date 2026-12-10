@@ -8,6 +8,13 @@
       "when": 1784714416139,
       "tag": "0000_hesitant_avengers",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796889356440,
+      "tag": "0001_schema-sync-0002",
+      "breakpoints": true
     }
   ]
 }

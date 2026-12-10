@@ -369,28 +369,56 @@ export class ProviderManager {
   async checkAllProvidersHealth(): Promise<Record<string, ProviderHealth>> {
     const stockHealth = await this.checkHealth('StockProvider (TwelveData)');
 
+    // Financial + News run on the SAME TwelveData key/host as the stock
+    // check above, so they share its verified result instead of reporting
+    // hardcoded "healthy" with fake 4–6ms latencies (the old code did that
+    // even when TWELVE_DATA_API_KEY was missing and both providers throw).
+    // 'degraded' when the key is missing, 'down' when the API is
+    // unreachable, 'healthy' when the probe succeeded.
+    const sharedStatus = stockHealth.status;
+    const sharedDetails =
+      stockHealth.details && String(stockHealth.details).includes('missing')
+        ? 'No TWELVE_DATA_API_KEY configured; live market API key is missing'
+        : 'Shares the TwelveData connectivity check (same API key/host as StockProvider)';
+
     const financialHealth: ProviderHealth = {
       providerName: 'FinancialProvider',
-      status: 'healthy',
-      latencyMs: 5,
-      circuitState: 'CLOSED',
+      status: sharedStatus,
+      latencyMs: stockHealth.latencyMs,
+      circuitState: this.circuitState,
       lastChecked: new Date().toISOString(),
+      details: sharedDetails,
     };
 
+    // IPO data comes from FinAPI (or the TwelveData stub, which always
+    // returns []). It is not probed here — the hourly sync is the live
+    // verification; see /api/debug/ipo-status for the synced row count.
+    const ipoProviderName = (
+      this.configService.get<string>('IPO_PROVIDER') ||
+      process.env.IPO_PROVIDER ||
+      ''
+    )
+      .trim()
+      .toLowerCase();
+    const ipoIsStub = ipoProviderName === 'twelvedata';
     const ipoHealth: ProviderHealth = {
       providerName: 'IpoProvider',
-      status: 'healthy',
-      latencyMs: 4,
-      circuitState: 'CLOSED',
+      status: ipoIsStub ? 'down' : 'degraded',
+      latencyMs: 0,
+      circuitState: this.circuitState,
       lastChecked: new Date().toISOString(),
+      details: ipoIsStub
+        ? 'IPO_PROVIDER=twelvedata selects the TwelveData stub, which always returns no IPOs — set IPO_PROVIDER=finapi'
+        : 'Configured; not probed on /health — verified by the hourly IPO sync (see /api/debug/ipo-status)',
     };
 
     const newsHealth: ProviderHealth = {
       providerName: 'NewsProvider',
-      status: 'healthy',
-      latencyMs: 6,
-      circuitState: 'CLOSED',
+      status: sharedStatus,
+      latencyMs: stockHealth.latencyMs,
+      circuitState: this.circuitState,
       lastChecked: new Date().toISOString(),
+      details: sharedDetails,
     };
 
     return {

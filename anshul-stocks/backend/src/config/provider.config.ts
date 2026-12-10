@@ -17,8 +17,7 @@ export default registerAs('provider', (): ProviderConfig => ({
   financialProvider: process.env.FINANCIAL_PROVIDER || 'twelvedata',
   ipoProvider: process.env.IPO_PROVIDER || 'twelvedata',
   newsProvider: process.env.NEWS_PROVIDER || 'twelvedata',
-  twelveDataApiKey:
-    process.env.TWELVE_DATA_API_KEY || 'b6aff7dd6dea42e4b43a1e04dd1e8d31',
+  twelveDataApiKey: process.env.TWELVE_DATA_API_KEY || '',
   rateLimitRequestsPerMin: parseInt(process.env.RATE_LIMIT_RPM || '60', 10),
   retryAttempts: parseInt(process.env.PROVIDER_RETRY_COUNT || '3', 10),
   cacheTtlSeconds: parseInt(process.env.CACHE_TTL_SECONDS || '3600', 10),

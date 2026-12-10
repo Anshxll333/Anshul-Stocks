@@ -4,12 +4,23 @@ import { Sparkles, User, Menu, X, Search, Sun, Moon, Building2, UploadCloud, His
 import { Logo } from './Logo';
 import { SearchModal } from './SearchModal';
 import { useTheme } from '../App';
+import { getStoredAuth } from '../api/client';
 
 const Navbar: React.FC = () => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [authUser, setAuthUser] = useState(() => getStoredAuth().user);
   const { darkMode, toggleDarkMode } = useTheme();
+
+  useEffect(() => {
+    // Re-read the session when navigating (login/register land on '/')
+    // and when another component changes it (storeAuth/clearAuth events).
+    setAuthUser(getStoredAuth().user);
+    const onChange = () => setAuthUser(getStoredAuth().user);
+    window.addEventListener('anshul-auth-changed', onChange);
+    return () => window.removeEventListener('anshul-auth-changed', onChange);
+  }, [location.pathname]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -85,13 +96,22 @@ const Navbar: React.FC = () => {
                 {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
 
-              <Link
-                to="/profile"
-                className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] border border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-                title="User Profile"
-              >
-                <User className="w-4 h-4" />
-              </Link>
+              {authUser ? (
+                <Link
+                  to="/profile"
+                  className="w-8 h-8 rounded-full bg-[var(--bg-subtle)] border border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  title={`Signed in as ${authUser.email} — open profile / sign out`}
+                >
+                  <User className="w-4 h-4" />
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  className="px-3 py-1.5 rounded-md text-sm font-medium text-[var(--text-secondary)] hover:text-white border border-[var(--border)] transition-colors"
+                >
+                  Sign In
+                </Link>
+              )}
 
               <Link
                 to="/chat"

@@ -1,0 +1,74 @@
+# Anshul Stocks — Render Blueprint
+# Deploy with: Render Dashboard > New > Blueprint > connect
+# https://github.com/Anshxll333/Anshul-Stocks
+#
+# After the first deploy, run the database migration ONCE against the
+# Render database, from a machine with the repo checked out:
+#   cd anshul-stocks/backend
+#   DATABASE_URL=<External Database URL from Render> npm run db:migrate
+#
+# AI provider: this blueprint defaults to Groq (free). Set GROQ_API_KEY in
+# the Render dashboard. To use OpenAI or Mistral-direct instead, set
+# AI_PROVIDER=openai in the dashboard, set OPENAI_API_KEY, set AI_MODEL
+# (e.g. gpt-4o-mini for OpenAI, mistral-small-latest for Mistral), and
+# set OPENAI_BASE_URL to https://api.openai.com/v1 or
+# https://api.mistral.ai/v1. Delete any ngrok / proxy base URL — do not
+# point OPENAI_BASE_URL at a dev tunnel.
+#
+# Secrets marked sync: false must be set in the Render dashboard.
+# Rotate the TwelveData key and JWT secret previously committed in git
+# history before setting their new values here.
+
+services:
+  - type: web
+    name: anshul-stocks-backend
+    runtime: node
+    plan: free
+    rootDir: anshul-stocks/backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: anshul-stocks-db
+          property: connectionString
+      - key: JWT_SECRET
+        sync: false
+      - key: AI_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: llama-3.3-70b-versatile
+      - key: VISION_MODEL
+        value: meta-llama/llama-4-scout-17b-16e-instruct
+      - key: TWELVE_DATA_API_KEY
+        sync: false
+      - key: IPO_PROVIDER
+        value: finapi
+      - key: IPO_API_BASE_URL
+        value: https://finapi.upvaly.com/api
+      - key: CORS_ORIGINS
+        # Blueprint frontend URL + the existing live service host. After the
+        # first Blueprint deploy, confirm the real frontend URL in the Render
+        # dashboard and keep only the correct origin(s) here.
+        value: https://anshul-stocks-frontend.onrender.com,https://anshul-stocks.onrender.com
+
+  - type: static
+    name: anshul-stocks-frontend
+    plan: free
+    rootDir: anshul-stocks/frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://anshul-stocks.onrender.com
+
+databases:
+  - name: anshul-stocks-db
+    plan: free
+    databaseName: anshul_stocks
+    user: anshul_stocks

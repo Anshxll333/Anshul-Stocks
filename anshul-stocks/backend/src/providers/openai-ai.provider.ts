@@ -35,7 +35,7 @@ export class OpenAiProvider implements IAiProvider, OnModuleInit {
     this.modelName =
       this.configService.get<string>('ai.defaultModel') ||
       process.env.OPENAI_MODEL ||
-      'mistral/mistral-small-latest';
+      'gpt-4o-mini';
     this.maxTokens = this.configService.get<number>('ai.maxTokens') || 4096;
     this.temperature = this.configService.get<number>('ai.temperature') || 0.2;
     this.timeoutMs =
@@ -553,7 +553,24 @@ export class OpenAiProvider implements IAiProvider, OnModuleInit {
     }
   }
 
+  /**
+   * Disclosure banner for every non-greeting fallback reply. The fallback
+   * engine builds a full-looking mentor report (snapshot, verdict, "What I
+   * Like") from live-data JSON even when no AI model answered — without this
+   * banner the user cannot tell it apart from a real AI reply, and the
+   * verdicts ("Would I Buy?") read as model advice. Greetings are exempt:
+   * they contain no analysis or recommendation.
+   */
+  private static readonly FALLBACK_BANNER =
+    '⚠️ **Limited reply — the AI provider is not configured or unreachable right now, so this is a data-only summary built from live market figures, not a full AI mentor analysis.**\n\n';
+
   private createFallbackResponse(messages: ChatMessagePayload[]): string {
+    const body = this.buildFallbackResponse(messages);
+    if (body.startsWith('Hi!')) return body;
+    return OpenAiProvider.FALLBACK_BANNER + body;
+  }
+
+  private buildFallbackResponse(messages: ChatMessagePayload[]): string {
     const lastUserMsg =
       [...messages].reverse().find((m) => m.role === 'user')?.content || '';
     const userPrompt = lastUserMsg.split('\n\n[GROUND TRUTH')[0].trim();

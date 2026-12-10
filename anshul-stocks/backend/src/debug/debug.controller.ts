@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Inject, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ProviderManager } from '../providers/provider.manager';
 import { MemoryCacheService } from '../cache/memory-cache.service';
@@ -8,8 +8,10 @@ import type { DrizzleDB } from '../database/database.module';
 import { conversations, messages, ipoData } from '../database/schema';
 import { sql } from 'drizzle-orm';
 import { AppLogger } from '../utils/logger';
+import { DebugGuard } from './debug.guard';
 
 @Controller('debug')
+@UseGuards(DebugGuard)
 export class DebugController {
   constructor(
     private readonly appLogger: AppLogger,
@@ -76,7 +78,7 @@ export class DebugController {
       diagnostics: {
         totalConversations: conversationCount,
         totalMessages: messageCount,
-        supportedModels: ['mistral/mistral-small-latest'],
+        supportedModels: ['llama-3.3-70b-versatile', 'gpt-4o-mini'],
         intentTypes: [
           'stock_lookup',
           'financial_ratios',

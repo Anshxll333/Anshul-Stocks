@@ -17,10 +17,17 @@ describe('AppController (e2e)', () => {
   });
 
   it('/ (GET)', () => {
+    // The root route returns the welcome JSON (not the Nest scaffold's
+    // 'Hello World!').
     return request(app.getHttpServer())
       .get('/')
       .expect(200)
-      .expect('Hello World!');
+      .expect((res) => {
+        if (res.body.success !== true) throw new Error('expected success:true');
+        if (!String(res.body.message || '').includes('Anshul Stocks')) {
+          throw new Error('expected Anshul Stocks welcome message');
+        }
+      });
   });
 
   afterEach(async () => {

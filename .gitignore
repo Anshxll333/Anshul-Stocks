@@ -1,5 +1,9 @@
 .DS_Store
-.vscode/
+# Anchored to the repo root only: the inner anshul-stocks/.gitignore
+# allow-lists .vscode/settings.json + tasks.json so VS Code tasks ship
+# with the repo. (Previously `.vscode/` here excluded .vscode at every
+# level, so the nested allow-list could never re-include anything.)
+/.vscode/
 node_modules/
 .env
 .DS_Store

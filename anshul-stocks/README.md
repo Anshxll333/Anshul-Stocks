@@ -93,15 +93,16 @@ Maps all raw external API responses into standardized internal DTO contracts bef
 PORT=3000
 NODE_ENV=development
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/anshul_stocks
-JWT_SECRET=supersecretjwtkeyforanshulstocksapplication2026
+JWT_SECRET=<generate-a-fresh-random-secret>
 
-# OpenAI GPT-5.5 Config
-OPENAI_API_KEY=your_openai_api_key_here
-OPENAI_MODEL=gpt-5.5
+# AI Config — default provider is Groq (see backend/.env.example)
+AI_PROVIDER=groq
+GROQ_API_KEY=<your-groq-api-key>
+AI_MODEL=llama-3.3-70b-versatile
 MAX_CONTEXT_MESSAGES=20
 
 # Real Data Pipeline Config
-TWELVE_DATA_API_KEY=b6aff7dd6dea42e4b43a1e04dd1e8d31
+TWELVE_DATA_API_KEY=<your-twelvedata-api-key>
 MARKET_PROVIDER=twelvedata
 FINANCIAL_PROVIDER=twelvedata
 IPO_PROVIDER=twelvedata

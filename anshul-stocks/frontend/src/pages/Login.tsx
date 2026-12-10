@@ -1,20 +1,38 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, Mail, Lock, LogIn } from 'lucide-react';
+import { apiClient, storeAuth } from '../api/client';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    setError(null);
+    try {
+      // Backend auth routes live at /api/login etc. (AuthController has no
+      // 'auth' prefix — /api/auth/login is a 404).
+      const res = await apiClient.post('/login', { email, password });
+      const data = res.data;
+      if (!data?.access_token || !data?.user) {
+        throw new Error('Unexpected response from server');
+      }
+      storeAuth(data.access_token, data.user);
       navigate('/');
-    }, 800);
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Sign-in failed. Check that the backend is running and your details are correct.',
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -27,6 +45,12 @@ export default function Login() {
           <h2 className="text-2xl font-extrabold text-[var(--text-primary)]">Welcome Back</h2>
           <p className="text-[var(--text-secondary)] text-xs">Sign in to your AI Investment Mentor Workspace</p>
         </div>
+
+        {error && (
+          <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div>

@@ -17,10 +17,13 @@ export interface AiConfig {
 
 export default registerAs('ai', (): AiConfig => ({
   apiKey: process.env.OPENAI_API_KEY || '',
-  baseUrl:
-    process.env.OPENAI_BASE_URL ||
-    'https://20128-21dfcfab-7e75-41f0-9533-8ce5e29ecfd1.daytonaproxy01.eu/v1',
-  defaultModel: process.env.AI_MODEL || 'mistral/mistral-small-latest',
+  // OpenAI-compatible provider only. Default is the real OpenAI endpoint —
+  // do NOT point this at a dev tunnel (ngrok / Daytona proxy). For Groq,
+  // leave this unset and set AI_PROVIDER=groq + GROQ_API_KEY instead.
+  baseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+  // Default model for the OpenAI-compatible path. Set AI_MODEL explicitly
+  // when using Groq (e.g. llama-3.3-70b-versatile) or Mistral-direct.
+  defaultModel: process.env.AI_MODEL || 'gpt-4o-mini',
   maxContextMessages: parseInt(process.env.MAX_CONTEXT_MESSAGES || '4', 10),
   maxContextMessageChars: parseInt(
     process.env.MAX_CONTEXT_MESSAGE_CHARS || '800',

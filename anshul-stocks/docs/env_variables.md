@@ -28,5 +28,6 @@ NODE_ENV=development
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/anshul_stocks
 
 # JWT secret key used to sign and verify authorization tokens
-JWT_SECRET=supersecretjwtkeyforanshulstocksapplication2026
+# Generate a fresh random secret; never commit a real value here.
+JWT_SECRET=<generate-a-fresh-random-secret>
 ```
